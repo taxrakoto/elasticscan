@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars and replace placeholders locally before applying.
+aws_region   = "us-east-1"
+cluster_name = "fastapi-cluster"
+
+# HTTP is the initial infrastructure-only default. To enable HTTPS:
+# listener_protocol = "HTTPS"
+# listener_port     = 443
+# certificate_arn   = "arn:aws:acm:us-east-1:123456789012:certificate/REPLACE_ME"
+
+app_parameters = {
+  PGHOST         = "REPLACE_WITH_PRIVATE_DATABASE_HOST"
+  OIDC_ISSUER    = "https://auth.staging.example.com/realms/elasticscan"
+  OIDC_JWKS_URL  = "https://auth.staging.example.com/realms/elasticscan/protocol/openid-connect/certs"
+  SNS_TOPIC_ARN  = "arn:aws:sns:us-east-1:123456789012:elasticscan-staging-jobs"
+  SQS_QUEUE_URL  = "https://sqs.us-east-1.amazonaws.com/123456789012/elasticscan-staging-zap"
+  SQS_DLQ_URL    = "https://sqs.us-east-1.amazonaws.com/123456789012/elasticscan-staging-zap-dlq"
+}
+
+app_secrets = {
+  POSTGRES_PASSWORD           = "REPLACE_WITH_REAL_STAGING_PASSWORD"
+  KC_BOOTSTRAP_ADMIN_PASSWORD = "REPLACE_IF_BOOTSTRAPPING_STAGING_KEYCLOAK"
+}

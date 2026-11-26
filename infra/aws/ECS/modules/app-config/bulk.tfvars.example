@@ -1,0 +1,14 @@
+# Example values only. Copy to a Git-ignored .tfvars file and replace locally.
+# Every value is a string, matching how environment variables reach the app.
+parameters = {
+  LOG_LEVEL        = "INFO"
+  EXTERNAL_API_URL = "https://api.example.com"
+  LEGACY_API_TOKEN = "replace-with-a-secure-parameter-value"
+}
+
+secure_parameter_names = ["LEGACY_API_TOKEN"]
+
+secrets = {
+  DATABASE_URL = "postgresql://app:replace-me@private-db.example.com:5432/elasticscan"
+  API_KEY      = "replace-with-an-api-key"
+}

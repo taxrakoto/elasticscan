@@ -10,7 +10,8 @@ model arguments that override ownership.
 A repository puts application-specific persistence operations behind named
 functions. This implementation uses focused functions, not a generic base class
 or a framework. US-009.1 adds a focused team-scoped read operation;
-listing and other operations remain later stories.
+US-010.1 adds filtered team listing. Pagination and other job operations remain
+later stories.
 
 ## Components and data flow
 
@@ -41,6 +42,21 @@ therefore share the same HTTP 404 path. The repository itself has no HTTP logic.
 
 ## Benefits, tradeoffs, and guarantees
 
+US-010.1 adds `list_team_jobs(session, context, status, scan_type)`. Its SQL query
+always contains the verified team predicate, adds optional status and scan-type
+predicates, and orders by descending creation time and job ID. It returns ORM
+jobs without committing or changing them. The `GET /scan` route owns the read
+session, validates query values through the listing schema, and serializes each
+item with `JobStatusResponse` before closing the session. Team members share
+access; the creator is not an additional restriction.
+
+This reuses the existing Repository and dependency-injection boundaries rather
+than introducing another pattern. SQL filtering and ordering are techniques;
+team isolation is a security property. The named repository operation makes the
+mandatory team restriction explicit, but remains coupled to SQLAlchemy. Returning
+all matches can consume substantial database and API memory for large histories.
+US-010.2 will add bounded pagination; `next_cursor` is currently always null.
+
 An explicit creation path avoids repeating ownership mapping in future handlers.
 The session is supplied by the caller, so this operation can join a larger
 transaction without committing early. Separating persistence from HTTP also lets
@@ -62,6 +78,15 @@ A privileged database owner who can disable it is outside the guarantee;
 restricted deployed service roles remain separate security work.
 
 ## Verification and requirements
+
+`tests/integration/test_job_listing.py` checks the production listing contract,
+all supported status filters, scan-type and combined filters, empty results,
+shared team access, reciprocal team isolation, explicit multi-team selection,
+rejected filters and callers before lookup, and safe database/serialization
+failures. PostgreSQL cases migrate disposable schemas and use signed test JWTs.
+They cover the team/filter portions of FR-029, FR-033 and AC-019. Pagination and
+cursor-boundary acceptance remain US-010.2/US-010.3. See
+[team scan listing](../scan-listing.md).
 
 `tests/integration/test_job_storage.py` verifies signed identity → authorized
 context → repository → committed PostgreSQL ownership, including two teams, two

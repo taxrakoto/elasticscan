@@ -45,6 +45,7 @@ def team_authorization_app(validator=None, settings=None):
 
 async def get(
     app, authorization=None, path='/protected', extra_headers=(),
+    query_string=b'',
 ):
     messages = []
 
@@ -59,7 +60,7 @@ async def get(
     await app({
         'type': 'http', 'asgi': {'version': '3.0'}, 'http_version': '1.1',
         'method': 'GET', 'scheme': 'http', 'path': path, 'raw_path': path.encode(),
-        'root_path': '', 'query_string': b'', 'headers': headers,
+        'root_path': '', 'query_string': query_string, 'headers': headers,
         'client': ('127.0.0.1', 12345), 'server': ('testserver', 80),
     }, receive, send)
     response = next(message for message in messages if message['type'] == 'http.response.start')

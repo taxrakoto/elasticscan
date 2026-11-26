@@ -44,3 +44,22 @@ def find_team_job(
             Job.team_id == context.team_id,
         )
     )
+
+
+def list_team_jobs(
+    session: Session,
+    *,
+    context: TeamContext,
+    status: str | None = None,
+    scan_type: str | None = None,
+) -> list[Job]:
+    """List matching jobs within a verified team; caller owns the session."""
+    statement = select(Job).where(Job.team_id == context.team_id)
+    if status is not None:
+        statement = statement.where(Job.status == status)
+    if scan_type is not None:
+        statement = statement.where(Job.scan_type == scan_type)
+    statement = statement.order_by(
+        Job.created_at.desc(), Job.job_id.desc(),
+    )
+    return list(session.scalars(statement))

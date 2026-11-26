@@ -59,6 +59,36 @@ The fixture contract version identifies the test examples; it does not add a
 version field to the public submission JSON or establish the other cross-component
 contracts mentioned in the story's sequencing note.
 
+## US-010.1: filtered team listing
+
+`integration/test_job_listing.py` checks the production `GET /scan` contract.
+The OpenAPI test runs without services. Six PostgreSQL tests cover shared team
+access, reciprocal team isolation, empty results, every supported status,
+scan-type and combined filters, invalid filter rejection, denied authentication
+and team selection, multi-team selection, and generic database/serialization
+failures. Signed fixture JWTs use controlled keys without live Keycloak requests.
+Each database test migrates and removes a disposable schema.
+
+From the application directory, with the local PostgreSQL service healthy:
+
+```sh
+docker compose run --rm --no-deps -e RUN_POSTGRES_TESTS=1 -v "$PWD:/workspace:ro" -w /workspace --entrypoint python api -B -m unittest tests.integration.test_job_listing -v
+```
+
+For regression verification:
+
+```sh
+docker compose run --rm --no-deps -e RUN_POSTGRES_TESTS=1 -v "$PWD:/workspace:ro" -w /workspace --entrypoint python api -B -m unittest discover -s tests -t . -p 'test_*.py' -v
+```
+
+Without `RUN_POSTGRES_TESTS=1`, the six database tests are explicitly skipped.
+Stored lifecycle fixtures and an internal future-tool fixture verify filtering;
+they do not run scanners or expose another supported scan type. Failure tests
+inject controlled repository failures. Results are currently unbounded and
+`next_cursor` is always null. Stable pagination and cursor boundary checks remain
+US-010.2/US-010.3, so full AC-019 acceptance is not claimed by this suite. See
+[team scan listing](../docs/scan-listing.md).
+
 ## US-004.1: PostgreSQL storage
 
 `integration/test_job_storage.py` adds six real PostgreSQL tests. They cover

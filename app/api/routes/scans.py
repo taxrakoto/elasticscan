@@ -2,7 +2,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,7 +15,10 @@ from app.api.docs.submission import (
 )
 from app.core.target_policy import require_allowed_submission
 from app.core.team import TeamContext, require_team_context
-from app.repositories.jobs import find_team_job
+from app.repositories.jobs import find_team_job, list_team_jobs
+from app.schemas.listing import (
+    JobListResponse, JobStatusFilter, ScanTypeFilter,
+)
 from app.schemas import ZapSubmission
 from app.schemas.retrieval import JobStatusResponse
 from app.schemas.submission import ScanAcceptance
@@ -55,6 +58,50 @@ def submit_scan(
         ) from None
 
     return ScanAcceptance.model_validate(accepted)
+
+
+@router.get(
+    '/scan',
+    summary='List jobs for the selected authorized team',
+    description=(
+        'Optionally filter by status and scan_type. Returns all matching '
+        'jobs newest first, using the public retrieval representation. '
+        'Pagination is not implemented yet; next_cursor is always null.'
+    ),
+    response_model=JobListResponse,
+    responses={
+        401: {'description': 'Missing or invalid bearer authentication'},
+        403: {'description': 'Missing or unauthorized team context'},
+        503: {'description': 'Job listing is temporarily unavailable'},
+    },
+)
+def list_scans(
+    context: Annotated[TeamContext, Depends(require_team_context)],
+    sessions: Annotated[
+        sessionmaker[Session], Depends(get_session_factory),
+    ],
+    status: Annotated[JobStatusFilter | None, Query()] = None,
+    scan_type: Annotated[ScanTypeFilter | None, Query()] = None,
+) -> JobListResponse:
+    try:
+        with sessions() as session:
+            jobs = list_team_jobs(
+                session,
+                context=context,
+                status=status,
+                scan_type=scan_type,
+            )
+            return JobListResponse(
+                items=[
+                    JobStatusResponse.model_validate(job)
+                    for job in jobs
+                ],
+            )
+    except (SQLAlchemyError, ValidationError):
+        raise HTTPException(
+            status_code=503,
+            detail='Job listing is temporarily unavailable',
+        ) from None
 
 
 @router.get(

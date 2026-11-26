@@ -29,7 +29,12 @@ selected authorized team. US-009.2 adds UTC timestamps, nullable severity counts
 safe errors and cancellation metadata. See the
 [Retrieval contract](docs/retrieval-contract.md). Any owning-team member can read the
 job. Unknown and cross-team jobs return identical HTTP 404 responses; malformed
-UUIDs return HTTP 422. Live queue-to-worker integration, cancellation execution,
+UUIDs return HTTP 422. US-010.1 adds authenticated `GET /scan` for the selected
+team, with optional validated `status` and `scan_type` filters. It returns all
+matching public job objects newest first, wrapped in `items` with
+`next_cursor: null`; bounded pagination remains US-010.2. See
+[Team scan listing](docs/scan-listing.md).
+Live queue-to-worker integration, cancellation execution,
 and complete crawl-time target controls remain feature work.
 US-008.1 adds reusable guarded lifecycle functions: pending-to-running,
 worker-owned running-to-completed/failed, and pending failure for exhausted
