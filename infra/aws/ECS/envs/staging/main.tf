@@ -49,7 +49,8 @@ module "asg" {
   min_size           = 0
   desired_capacity   = 0
   max_size           = var.asg_max_size
-  tags               = local.tags
+  # ECS adds this management tag; track and propagate it so Terraform retains it.
+  tags = merge(local.tags, { AmazonECSManaged = "true" })
 
   depends_on = [module.alb, module.network]
 }
@@ -61,4 +62,19 @@ module "app_config" {
   parameters  = merge(local.env_example_defaults, var.app_parameters)
   secrets     = var.app_secrets
   tags        = local.tags
+}
+
+module "ecs" {
+  source = "../../modules/ecs"
+
+  name                  = local.name
+  cluster_name          = var.cluster_name
+  autoscaling_group_arn = module.asg.autoscaling_group_arn
+  target_group_arn      = module.alb.target_group_arn
+  container_port        = 8000
+  image_tag             = var.api_image_tag
+  image_digest          = var.api_image_digest
+  desired_count         = var.api_desired_count
+  secrets               = local.api_ecs_secrets
+  tags                  = local.tags
 }

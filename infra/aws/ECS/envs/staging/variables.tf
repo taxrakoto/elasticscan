@@ -5,7 +5,7 @@ variable "aws_region" {
 }
 
 variable "cluster_name" {
-  description = "Name of the future ECS cluster. No cluster is created by this root module."
+  description = "ECS cluster name, shared by the cluster resource and EC2 host bootstrap."
   type        = string
   default     = "fastapi-cluster"
 }
@@ -34,9 +34,37 @@ variable "ami_id" {
 }
 
 variable "asg_max_size" {
-  description = "Host capacity ceiling for the future ECS capacity provider."
+  description = "Host capacity ceiling; allow at least one spare host for rolling API replacements."
   type        = number
   default     = 3
+}
+
+variable "api_image_tag" {
+  description = "Immutable release tag pushed to this environment's ECR repository."
+  type        = string
+  default     = "bootstrap"
+}
+
+variable "api_image_digest" {
+  description = "Optional sha256 image digest in this repository, overriding api_image_tag."
+  type        = string
+  default     = null
+}
+
+variable "api_desired_count" {
+  description = "API replicas; keep zero until the image and application dependencies are ready."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.api_desired_count >= 0 && floor(var.api_desired_count) == var.api_desired_count
+    error_message = "api_desired_count must be a nonnegative integer."
+  }
+
+  validation {
+    condition     = var.api_desired_count == 0 || var.asg_max_size >= var.api_desired_count + 1
+    error_message = "asg_max_size must allow at least one spare host beyond api_desired_count for rolling deployments."
+  }
 }
 
 variable "listener_port" {
@@ -75,6 +103,11 @@ variable "app_parameters" {
     ] : try(length(trimspace(var.app_parameters[name])) > 0, false)])
     error_message = "Supply nonempty staging PGHOST, OIDC_ISSUER, OIDC_JWKS_URL, SNS_TOPIC_ARN, SQS_QUEUE_URL, and SQS_DLQ_URL values."
   }
+
+  validation {
+    condition     = length(setintersection(toset(keys(var.app_parameters)), toset(["PGDATABASE", "PGUSER", "PGPASSWORD"]))) == 0
+    error_message = "Configure POSTGRES_DB/POSTGRES_USER/POSTGRES_PASSWORD; their PGDATABASE/PGUSER/PGPASSWORD aliases are generated automatically."
+  }
 }
 
 variable "app_secrets" {
@@ -86,5 +119,10 @@ variable "app_secrets" {
   validation {
     condition     = try(length(var.app_secrets["POSTGRES_PASSWORD"]) > 0, false)
     error_message = "Supply a nonempty POSTGRES_PASSWORD in app_secrets."
+  }
+
+  validation {
+    condition     = length(setintersection(toset(keys(var.app_secrets)), toset(["PGDATABASE", "PGUSER", "PGPASSWORD"]))) == 0
+    error_message = "Use POSTGRES_PASSWORD rather than an automatically generated PG* database alias."
   }
 }

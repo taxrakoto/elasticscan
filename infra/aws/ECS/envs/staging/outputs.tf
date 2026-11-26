@@ -23,13 +23,13 @@ output "host_security_group_id" {
 }
 
 output "autoscaling_group_arn" {
-  description = "Use when adding the ECS capacity provider later."
+  description = "ASG attached to the ECS capacity provider."
   value       = module.asg.autoscaling_group_arn
 }
 
 output "cluster_name" {
-  description = "Future cluster name embedded in host user data; no ECS cluster exists yet."
-  value       = var.cluster_name
+  description = "Created ECS cluster name, also embedded in EC2 host user data."
+  value       = module.ecs.cluster_name
 }
 
 output "parameter_arns" {
@@ -51,6 +51,40 @@ output "ecs_secrets" {
 }
 
 output "execution_role_policy_json" {
-  description = "Injection read policy for a future ECS task execution role."
+  description = "Read policy for all stored configuration; the API role instead receives its narrower selected-entry policy."
   value       = module.app_config.execution_role_policy_json
+}
+
+output "repository_url" {
+  description = "ECR repository URL used for Docker image pushes."
+  value       = module.ecs.repository_url
+}
+
+output "ecs_service_name" {
+  value = module.ecs.service_name
+}
+
+output "capacity_provider_name" {
+  value = module.ecs.capacity_provider_name
+}
+
+output "task_definition_arn" {
+  value = module.ecs.task_definition_arn
+}
+
+output "api_ecs_secrets" {
+  description = "Exact name/ARN references injected into the API, with PostgreSQL aliases and no administrator secrets."
+  value       = local.api_ecs_secrets
+}
+
+output "api_execution_role_arn" {
+  value = module.ecs.execution_role_arn
+}
+
+output "api_task_role_arn" {
+  value = module.ecs.task_role_arn
+}
+
+output "api_log_group_name" {
+  value = module.ecs.log_group_name
 }

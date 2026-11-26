@@ -34,4 +34,16 @@ locals {
     POSTGRES_USER     = "PGUSER"
     POSTGRES_PASSWORD = "PGPASSWORD"
   }
+
+  # Explicit API allowlist: do not inject identity administrator or worker config.
+  api_configuration_names = toset([
+    "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "PGHOST", "PGPORT",
+    "AWS_DEFAULT_REGION", "OIDC_ISSUER", "OIDC_JWKS_URL", "OIDC_AUDIENCE",
+    "OIDC_ALGORITHMS", "OIDC_TEAM_CLAIM", "TARGET_ALLOWED_ORIGINS"
+  ])
+
+  api_ecs_secrets = [for entry in module.app_config.ecs_secrets : {
+    name      = lookup(local.database_environment_aliases, entry.name, entry.name)
+    valueFrom = entry.valueFrom
+  } if contains(local.api_configuration_names, entry.name)]
 }

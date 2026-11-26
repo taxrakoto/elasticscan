@@ -48,10 +48,23 @@ htmlcov/
 *.tfstate
 *.tfstate.*
 *.tfplan
+*.tfplan.*
+tfplan
+tfplan.*
 *.tfvars
-*.tfvars.json
+*.tfvars.*
 !*.tfvars.example
 !*.tfvars.json.example
+
+# Local Terraform overrides and CLI configuration
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Keep Terraform source (*.tf), tests, and .terraform.lock.hcl in Git.
 
 # Editor and operating-system files
 .idea/

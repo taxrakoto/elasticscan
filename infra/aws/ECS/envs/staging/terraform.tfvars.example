@@ -2,6 +2,13 @@
 aws_region   = "us-east-1"
 cluster_name = "fastapi-cluster"
 
+# Bootstrap ECR first; push an image before raising this count.
+api_image_tag     = "bootstrap"
+api_desired_count = 0
+# After pushing a unique release tag, use e.g. api_image_tag = "release-001"
+# and api_desired_count = 2. asg_max_size defaults to 3 (one spare host).
+# Optional: api_image_digest = "sha256:..." to pin an image instead of its tag.
+
 # HTTP is the initial infrastructure-only default. To enable HTTPS:
 # listener_protocol = "HTTPS"
 # listener_port     = 443
