@@ -67,14 +67,16 @@ module "app_config" {
 module "ecs" {
   source = "../../modules/ecs"
 
-  name                  = local.name
-  cluster_name          = var.cluster_name
-  autoscaling_group_arn = module.asg.autoscaling_group_arn
-  target_group_arn      = module.alb.target_group_arn
-  container_port        = 8000
-  image_tag             = var.api_image_tag
-  image_digest          = var.api_image_digest
-  desired_count         = var.api_desired_count
-  secrets               = local.api_ecs_secrets
-  tags                  = local.tags
+  name                      = local.name
+  cluster_name              = var.cluster_name
+  autoscaling_group_arn     = module.asg.autoscaling_group_arn
+  target_group_arn          = module.alb.target_group_arn
+  container_port            = 8000
+  image_tag                 = var.api_image_tag
+  image_digest              = var.api_image_digest
+  desired_count             = var.api_desired_count
+  secrets                   = local.api_ecs_secrets
+  enable_cloudwatch_logs    = var.enable_cloudwatch_logging
+  enable_container_insights = var.enable_container_insights
+  tags                      = local.tags
 }

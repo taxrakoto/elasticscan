@@ -7,9 +7,15 @@ data "aws_lb_target_group" "existing" {
 }
 
 resource "aws_cloudwatch_log_group" "this" {
+  count             = var.enable_cloudwatch_logs ? 1 : 0
   name              = "/ecs/${var.name}"
   retention_in_days = var.log_retention_days
   tags              = var.tags
+}
+
+moved {
+  from = aws_cloudwatch_log_group.this
+  to   = aws_cloudwatch_log_group.this[0]
 }
 
 resource "aws_ecs_cluster" "this" {
@@ -17,7 +23,7 @@ resource "aws_ecs_cluster" "this" {
 
   setting {
     name  = "containerInsights"
-    value = "enabled"
+    value = var.enable_container_insights ? "enabled" : "disabled"
   }
 
   tags = var.tags
@@ -95,14 +101,20 @@ resource "aws_ecs_task_definition" "this" {
       retries     = 3
       startPeriod = 60
     }
-    logConfiguration = {
+    logConfiguration = var.enable_cloudwatch_logs ? {
       logDriver = "awslogs"
       options = {
-        awslogs-group         = aws_cloudwatch_log_group.this.name
+        awslogs-group         = aws_cloudwatch_log_group.this[0].name
         awslogs-region        = data.aws_region.current.region
         awslogs-stream-prefix = "api"
         mode                  = "non-blocking"
         max-buffer-size       = "10m"
+      }
+      } : {
+      logDriver = "json-file"
+      options = {
+        max-size = "10m"
+        max-file = "3"
       }
     }
   }])
@@ -152,5 +164,5 @@ resource "aws_ecs_service" "this" {
   wait_for_steady_state   = true
   tags                    = var.tags
 
-  depends_on = [aws_ecs_cluster_capacity_providers.this, aws_iam_role_policy.execution, aws_iam_role_policy.task]
+  depends_on = [aws_ecs_cluster_capacity_providers.this, aws_iam_role_policy_attachment.execution, aws_iam_role_policy_attachment.task]
 }

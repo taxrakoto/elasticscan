@@ -112,10 +112,14 @@ or port mappings. Keep the existing instance-target/fixed-host-port setup.
 Attach the generated read policy to the ECS **task execution role**:
 
 ```hcl
-resource "aws_iam_role_policy" "app_config_read" {
-  name   = "app-config-read"
-  role   = aws_iam_role.task_execution.name
+resource "aws_iam_policy" "app_config_read" {
+  name_prefix = "app-config-read-"
   policy = module.app_config.execution_role_policy_json
+}
+
+resource "aws_iam_role_policy_attachment" "app_config_read" {
+  role       = aws_iam_role.task_execution.name
+  policy_arn = aws_iam_policy.app_config_read.arn
 }
 ```
 

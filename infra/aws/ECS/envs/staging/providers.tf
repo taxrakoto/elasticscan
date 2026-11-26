@@ -1,9 +1,8 @@
 provider "aws" {
   region = var.aws_region
 
-  default_tags {
-    tags = local.tags
-  }
+  # Modules tag resources explicitly. Provider-wide defaults would also tag IAM
+  # policies, which this playground does not permit (iam:TagPolicy).
 }
 
 data "aws_availability_zones" "available" {

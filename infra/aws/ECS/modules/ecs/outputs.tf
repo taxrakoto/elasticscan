@@ -36,5 +36,6 @@ output "task_role_arn" {
 }
 
 output "log_group_name" {
-  value = aws_cloudwatch_log_group.this.name
+  description = "CloudWatch log group name, or null when CloudWatch logging is disabled."
+  value       = var.enable_cloudwatch_logs ? aws_cloudwatch_log_group.this[0].name : null
 }

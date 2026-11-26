@@ -120,13 +120,25 @@ variable "kms_key_arns" {
 }
 
 variable "task_role_policy_json" {
-  description = "Optional application AWS permissions. No application AWS permissions are granted by default."
+  description = "Optional application permissions document used to create and attach a customer-managed policy. No application AWS permissions are granted by default."
   type        = string
   default     = null
   validation {
     condition     = var.task_role_policy_json == null || can(jsondecode(var.task_role_policy_json))
     error_message = "task_role_policy_json must be null or valid JSON."
   }
+}
+
+variable "enable_cloudwatch_logs" {
+  description = "Create a CloudWatch log group and send container logs to it; false uses bounded local Docker logs."
+  type        = bool
+  default     = true
+}
+
+variable "enable_container_insights" {
+  description = "Enable Container Insights telemetry, which can also generate CloudWatch logs and charges."
+  type        = bool
+  default     = true
 }
 
 variable "log_retention_days" {

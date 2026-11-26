@@ -3,8 +3,11 @@ aws_region   = "us-east-1"
 cluster_name = "fastapi-cluster"
 
 # Bootstrap ECR first; push an image before raising this count.
-api_image_tag     = "bootstrap"
-api_desired_count = 0
+api_image_tag             = "bootstrap"
+api_desired_count         = 0
+enable_cloudwatch_logging = false
+# Match the current cluster to avoid the restricted ecs:UpdateCluster action.
+enable_container_insights = true
 # After pushing a unique release tag, use e.g. api_image_tag = "release-001"
 # and api_desired_count = 2. asg_max_size defaults to 3 (one spare host).
 # Optional: api_image_digest = "sha256:..." to pin an image instead of its tag.
@@ -15,12 +18,12 @@ api_desired_count = 0
 # certificate_arn   = "arn:aws:acm:us-east-1:123456789012:certificate/REPLACE_ME"
 
 app_parameters = {
-  PGHOST         = "REPLACE_WITH_PRIVATE_DATABASE_HOST"
-  OIDC_ISSUER    = "https://auth.staging.example.com/realms/elasticscan"
-  OIDC_JWKS_URL  = "https://auth.staging.example.com/realms/elasticscan/protocol/openid-connect/certs"
-  SNS_TOPIC_ARN  = "arn:aws:sns:us-east-1:123456789012:elasticscan-staging-jobs"
-  SQS_QUEUE_URL  = "https://sqs.us-east-1.amazonaws.com/123456789012/elasticscan-staging-zap"
-  SQS_DLQ_URL    = "https://sqs.us-east-1.amazonaws.com/123456789012/elasticscan-staging-zap-dlq"
+  PGHOST        = "REPLACE_WITH_PRIVATE_DATABASE_HOST"
+  OIDC_ISSUER   = "https://auth.staging.example.com/realms/elasticscan"
+  OIDC_JWKS_URL = "https://auth.staging.example.com/realms/elasticscan/protocol/openid-connect/certs"
+  SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:elasticscan-staging-jobs"
+  SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/123456789012/elasticscan-staging-zap"
+  SQS_DLQ_URL   = "https://sqs.us-east-1.amazonaws.com/123456789012/elasticscan-staging-zap-dlq"
 }
 
 app_secrets = {

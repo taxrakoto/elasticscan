@@ -2,7 +2,7 @@
 
 Creates an ECR repository, ECS cluster, ASG capacity provider and association,
 API task definition and replica service, separate execution/application IAM
-roles, and a CloudWatch log group. This module consumes the existing ASG and
+roles, and an optional CloudWatch log group. This module consumes the existing ASG and
 instance target group. It does not create a database, identity provider,
 dispatcher, scanner workers, or run Alembic migrations.
 
@@ -96,6 +96,24 @@ are granted by default; task_role_policy_json can supply a reviewed policy when
 the application actually needs AWS API calls. Do not pass app-config's broad
 read policy when only a subset of its entries is injected.
 
+Role permissions use customer-managed `aws_iam_policy` resources and
+`aws_iam_role_policy_attachment` attachments, not inline policies. The host ASG
+role already uses an AWS-managed policy attachment. Terraform therefore needs
+the playground to allow managed-policy creation/updates and role attachment
+(including `iam:CreatePolicy`, `iam:CreatePolicyVersion`, and
+`iam:AttachRolePolicy`), rather than `iam:PutRolePolicy`. Playground permissions
+still apply; switching policy types does not grant additional authority.
+IAM policies are intentionally untagged to avoid `iam:TagPolicy` in the lab.
+The calling AWS provider must not inject default_tags for these policies. The
+staging provider therefore omits default_tags; modules explicitly tag other
+resources as before.
+
+When upgrading, new managed policies are created and attached to the existing
+roles. If an inline policy was successfully created by an earlier deployment,
+the plan may also remove it, requiring `iam:DeleteRolePolicy`. Review the plan;
+do not remove working permissions before the replacement is attached. A failed
+PutRolePolicy call does not by itself mean that an inline policy exists.
+
 There is no module dependency cycle: both the ASG and ECS module receive the
 cluster name from the root variable. Do not change the ASG call to depend on
 module.ecs.cluster_name, because ECS's capacity provider already depends on ASG.
@@ -162,8 +180,17 @@ permissions, queue resources, and scanner egress restrictions are deployed.
 - Container: non-root UID 10001 (matching docker/api/Dockerfile), read-only root,
   writable temporary /tmp, dropped Linux capabilities, init process, and an HTTP
   health check implemented with Python rather than requiring curl in the image.
-- Logs: 30-day retention, nonblocking delivery, Container Insights enabled.
-  These generate AWS charges. Set alerts and inspect deployment/service events.
+- Logs: enable_cloudwatch_logs defaults to true in this reusable module, with
+  30-day retention and nonblocking delivery. enable_container_insights defaults
+  to true independently. The staging root disables application logging through
+  enable_cloudwatch_logging, while keeping its separate enable_container_insights
+  flag true to match the existing cluster and avoid a denied UpdateCluster call.
+  With application logs disabled, no log group or execution-role log permissions
+  are created; Docker json-file logs are rotated at 10 MiB with three files.
+  Local logs do not survive EC2 replacement and are not shown in CloudWatch.
+  Enabling CloudWatch/Insights generates AWS charges. A moved block preserves
+  the existing log-group address when upgrading with logging enabled; disabling
+  an already managed group schedules its deletion. Review the plan first.
 - The service explicitly selects its capacity provider and waits for steady
   state. Desired task count is managed by Terraform; service auto scaling is not
   configured. Host count is managed by the ECS capacity provider.

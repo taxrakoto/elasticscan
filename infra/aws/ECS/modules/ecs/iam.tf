@@ -23,21 +23,27 @@ resource "aws_iam_role" "execution" {
   tags               = var.tags
 }
 
-resource "aws_iam_role_policy" "execution" {
-  name = "image-logs-and-injection"
-  role = aws_iam_role.execution.id
+resource "aws_iam_policy" "execution" {
+  name_prefix = "${var.name}-execution-"
+  description = "Repository image reads and selected API configuration injection"
+  # Intentionally untagged for playground identities without iam:TagPolicy.
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat([
       { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
-      { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"], Resource = aws_ecr_repository.this.arn },
-      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.this.arn}:*" }
+      { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"], Resource = aws_ecr_repository.this.arn }
       ],
+      var.enable_cloudwatch_logs ? [{ Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.this[0].arn}:*" }] : [],
       length(local.parameter_arns) > 0 ? [{ Effect = "Allow", Action = ["ssm:GetParameters"], Resource = local.parameter_arns }] : [],
       length(local.secret_arns) > 0 ? [{ Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = local.secret_arns }] : [],
       length(var.kms_key_arns) > 0 ? [{ Effect = "Allow", Action = ["kms:Decrypt"], Resource = sort(tolist(var.kms_key_arns)) }] : []
     )
   })
+}
+
+resource "aws_iam_role_policy_attachment" "execution" {
+  role       = aws_iam_role.execution.name
+  policy_arn = aws_iam_policy.execution.arn
 }
 
 resource "aws_iam_role" "task" {
@@ -46,9 +52,16 @@ resource "aws_iam_role" "task" {
   tags               = var.tags
 }
 
-resource "aws_iam_role_policy" "task" {
-  count  = var.task_role_policy_json == null ? 0 : 1
-  name   = "application"
-  role   = aws_iam_role.task.id
-  policy = var.task_role_policy_json
+resource "aws_iam_policy" "task" {
+  count       = var.task_role_policy_json == null ? 0 : 1
+  name_prefix = "${var.name}-application-"
+  description = "Application-specific AWS permissions"
+  policy      = var.task_role_policy_json
+  # Intentionally untagged for playground identities without iam:TagPolicy.
+}
+
+resource "aws_iam_role_policy_attachment" "task" {
+  count      = var.task_role_policy_json == null ? 0 : 1
+  role       = aws_iam_role.task.name
+  policy_arn = aws_iam_policy.task[0].arn
 }

@@ -39,6 +39,18 @@ variable "asg_max_size" {
   default     = 3
 }
 
+variable "enable_cloudwatch_logging" {
+  description = "Enable API CloudWatch log shipping; disabled for restricted lab deployment permissions."
+  type        = bool
+  default     = false
+}
+
+variable "enable_container_insights" {
+  description = "Keep true to match the existing cluster's enabled setting; changing it requires ecs:UpdateCluster."
+  type        = bool
+  default     = true
+}
+
 variable "api_image_tag" {
   description = "Immutable release tag pushed to this environment's ECR repository."
   type        = string

@@ -35,6 +35,9 @@ mock_provider "aws" {
   mock_resource "aws_autoscaling_group" {
     defaults = { arn = "arn:aws:autoscaling:us-east-1:123456789012:autoScalingGroup:11111111-1111-1111-1111-111111111111:autoScalingGroupName/test" }
   }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/test-policy" }
+  }
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/test-role" }
   }
@@ -88,6 +91,11 @@ variables {
 
 run "integrated_bootstrap" {
   command = apply
+
+  assert {
+    condition     = output.api_log_group_name == null
+    error_message = "Restricted staging defaults must not create an API CloudWatch log group."
+  }
 
   assert {
     condition     = alltrue([for name in ["PGDATABASE", "PGUSER", "PGPASSWORD", "PGHOST", "OIDC_ISSUER"] : contains([for entry in output.api_ecs_secrets : entry.name], name)])

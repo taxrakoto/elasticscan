@@ -20,7 +20,7 @@ through inputs; storing an endpoint does not provision or validate that service.
   by default. There are no EC2 instances or registered targets initially.
 - App configuration in SSM and Secrets Manager under `/elasticscan/staging`.
 - ECR repository with immutable tags and image scanning, separate task execution
-  and application roles, CloudWatch logs, and ECS service deployment rollback.
+  and application roles, optional CloudWatch logs, and ECS service deployment rollback.
 - ECS cluster using the existing ASG for capacity. API desired task count starts
   at zero so ECR can be created before the first image push.
 
@@ -62,6 +62,11 @@ SNS/SQS worker configuration, and scanner timing values are stored for future
 workloads but are not injected into the API. Its execution role gets read access
 only to its selected references. The API application role has no AWS permissions
 by default because the current HTTP API persists jobs without publishing them.
+Role permissions use managed policies and attachments. Deployment requires the
+playground's managed-policy and attachment permissions; it no longer calls
+`iam:PutRolePolicy` for these roles. Policies are intentionally untagged because
+the playground denies `iam:TagPolicy`. Provider-wide default tags are omitted;
+other resources keep their explicit module tags.
 
 ## Review and run
 
@@ -138,7 +143,25 @@ ECS checks container `/health/live` for deployment health. ASG-owned ALB health
 is not part of ECS deployment health, and task-only replacements do not have
 fully coordinated ALB draining. Validate external routing and dependencies in
 addition to ECS steady state. Read the ECS module README for this architecture's
-limitations and runtime hardening. Logs default to 30-day retention.
+limitations and runtime hardening. Application CloudWatch logs are disabled;
+Container Insights is kept enabled to match the existing cluster:
+
+```hcl
+enable_cloudwatch_logging = false
+enable_container_insights = true
+```
+
+Containers use local Docker `json-file` logs, rotated at 10 MiB with three files.
+These logs remain on EC2 hosts and are lost when hosts are replaced; they are
+not available in the ECS console's CloudWatch Logs view. Setting
+enable_cloudwatch_logging to true enables application CloudWatch logging with
+30-day retention and requires log-management permissions. Container Insights is
+controlled separately and can still generate telemetry and charges. Changing
+its current enabled setting requires `ecs:UpdateCluster`, which this lab denies;
+keep enable_container_insights true to avoid requesting that update.
+Review the plan if a previous apply already created the log group: disabling
+logging schedules that Terraform-managed group for deletion and requires
+`logs:DeleteLogGroup`. No AWS state changes are performed automatically here.
 
 After changing injected values, use a new ECS deployment so tasks reload them.
 From this folder, the existing release can be restarted with:
