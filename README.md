@@ -60,6 +60,67 @@ docker compose up --build -d --wait --wait-timeout 240
 docker compose exec -T api python -m scripts.verify_local
 ```
 
+## Chosen AWS architecture
+
+ElasticScan uses **Amazon ECS on EC2**, an **Application Load Balancer (ALB)**,
+and an **EC2 Auto Scaling Group (ASG)**. Terraform defines this architecture in
+[`infra/aws/ECS/`](infra/aws/ECS/), with the composed environment in
+[`envs/staging`](infra/aws/ECS/envs/staging/README.md).
+
+The public ALB spans two Availability Zones and forwards requests to a target
+group with `target_type = "instance"`. The **ASG registers and deregisters EC2
+instances** in that target group. ECS schedules API containers on those private
+EC2 hosts, using `bridge` networking with fixed host/container port **8000**.
+The ECS service deliberately has no `load_balancer` block: the ASG owns target
+registration. Target health checks use `/health/live`, and host security groups
+allow inbound application traffic only from the ALB.
+
+```mermaid
+flowchart TB
+    Client[API client] --> ALB
+    subgraph AWS["AWS Region"]
+        subgraph VPC["VPC - two Availability Zones"]
+            subgraph Public["Public subnets - AZ A and AZ B"]
+                ALB["Application Load Balancer<br/>HTTP or HTTPS listener"]
+                NAT["NAT gateway - AZ A"]
+            end
+            TG["ALB target group<br/>Instance targets - port 8000<br/>Health check: /health/live"]
+            subgraph Private["Private subnets - AZ A and AZ B"]
+                subgraph ASG["EC2 Auto Scaling Group - ECS capacity"]
+                    HostA["EC2 host - AZ A<br/>ECS API task - port 8000"]
+                    HostB["EC2 host - AZ B<br/>ECS API task - port 8000"]
+                end
+            end
+            ALB --> TG
+            TG --> HostA
+            TG --> HostB
+            ASG -.->|Registers and deregisters instances| TG
+            ASG -->|Outbound internet access| NAT
+        end
+        ECS["ECS cluster and service"] -.->|Schedules API tasks| ASG
+        CP["ECS capacity provider"] -.->|Manages host scaling| ASG
+        ECR["Amazon ECR<br/>API container images"] -.->|Image pulls| ASG
+        Config["SSM Parameter Store and Secrets Manager"] -.->|Runtime configuration| ECS
+    end
+```
+
+The diagram shows placement across both zones when sufficient hosts and replicas
+are running. The staging defaults start with zero API tasks and zero EC2 hosts;
+they do not establish a running deployment. ECS capacity-provider managed scaling
+adjusts host capacity, while Terraform configures the service's desired task
+count. Fixed port 8000 and distinct-instance placement require a separate host
+for each API replica and spare capacity for rolling replacements. ALB target
+health is separate from ECS container health in this ASG-owned registration
+design; task replacements do not have fully coordinated ALB draining.
+
+The current Terraform environment defines networking, ALB, ASG, ECS, ECR, and
+runtime configuration storage. PostgreSQL, the OIDC identity provider, SNS/SQS,
+and dispatcher/worker deployments must be supplied separately to complete the
+scan workflow. The ALB defaults to HTTP; HTTPS can be configured with an existing
+ACM certificate. Both private subnets share one NAT gateway in AZ A. See the
+[staging deployment guide](infra/aws/ECS/envs/staging/README.md) for configuration,
+deployment steps, and operational limitations.
+
 ## Project structure
 
 ```text
@@ -132,7 +193,7 @@ Keep routes focused on HTTP behavior, services on workflows, and repositories on
 | `docker/keycloak/` | Reproducible local Keycloak configuration, such as realm/client setup and test-team configuration. Real secrets and runtime data must remain outside committed configuration. |
 | `docs/` | Requirements and implementation planning. `requirements.md` contains the RAD; `../user-stories.csv` contains stories, subtasks, recommended implementation order, and dependencies. |
 | `infra/` | Infrastructure definitions and deployment configuration. |
-| `infra/aws/` | Future AWS resources and policies for compute, messaging, persistence, networking, and access control. Infrastructure tooling has not yet been selected. |
+| `infra/aws/` | Terraform definitions under `ECS/` for the chosen ECS-on-EC2 architecture: networking, ALB, ASG, ECS, ECR, IAM, and runtime configuration. Database, identity, messaging, and background-service deployments remain separate work. |
 | `migrations/` | Alembic configuration and execution support; see the database migration guide. |
 | `migrations/versions/` | Versioned schema changes applied in a controlled sequence. Editing a SQLAlchemy model alone will not update an existing database. |
 | `scripts/` | Developer and operator command wrappers. Reusable application behavior belongs in `app/`. |
